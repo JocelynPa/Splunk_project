@@ -87,9 +87,6 @@ msgstr "Moniteur de données des index"
 msgid "Rsyslog Thresholds"
 msgstr "Seuils rsyslog"
 
-msgid "Silence threshold per log source collected by rsyslog (first directory under /var/rsyslog/, patterns allowed such as fw-*). Any directory not listed uses the \"*\" rule. Click a row of the lookup to load it into the form, then press Apply. A new rule is inserted before the first wildcard rule so it takes precedence over \"*\"."
-msgstr "Seuil de silence par source de logs collectée par rsyslog (premier répertoire sous /var/rsyslog/, motifs autorisés tels que fw-*). Tout répertoire non listé utilise la règle \"*\". Cliquez sur une ligne du lookup pour la charger dans le formulaire, puis sur Apply. Une nouvelle règle est insérée avant la première règle à joker pour passer avant \"*\"."
-
 msgid "Source directory or pattern"
 msgstr "Répertoire source ou motif"
 
@@ -101,4 +98,7 @@ msgstr "Lookup idxmon_rsyslog_thresholds (l'ordre des règles compte - cliquez s
 
 msgid "Current status of rsyslog sources (reload after a change)"
 msgstr "Statut actuel des sources rsyslog (rechargez après une modification)"
+
+msgid "Silence threshold per log source collected by rsyslog, identified as rsyslog server/type (from /var/rsyslog/<server>/<type>/..., e.g. rsyslog01/linux; patterns allowed such as */linux). Any source not listed uses the \"*\" rule. Click a row of the lookup to load it into the form, then press Apply. A new rule is inserted before the first wildcard rule so it takes precedence over \"*\"."
+msgstr "Seuil de silence par source de logs collectée par rsyslog, identifiée par serveur rsyslog/type (depuis /var/rsyslog/<serveur>/<type>/..., par exemple rsyslog01/linux ; motifs autorisés tels que */linux). Toute source non listée utilise la règle \"*\". Cliquez sur une ligne du lookup pour la charger dans le formulaire, puis sur Apply. Une nouvelle règle est insérée avant la première règle à joker pour passer avant \"*\"."
 

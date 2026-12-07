@@ -1,6 +1,6 @@
 <form theme="light">
   <label>Rsyslog Thresholds</label>
-  <description>Silence threshold per log source collected by rsyslog (first directory under /var/rsyslog/, patterns allowed such as fw-*). Any directory not listed uses the "*" rule. Click a row of the lookup to load it into the form, then press Apply. A new rule is inserted before the first wildcard rule so it takes precedence over "*".</description>
+  <description>Silence threshold per log source collected by rsyslog, identified as rsyslog server/type (from /var/rsyslog/&lt;server&gt;/&lt;type&gt;/..., e.g. rsyslog01/linux; patterns allowed such as */linux). Any source not listed uses the "*" rule. Click a row of the lookup to load it into the form, then press Apply. A new rule is inserted before the first wildcard rule so it takes precedence over "*".</description>
 
   <fieldset submitButton="true" autoRun="false">
     <input type="text" token="f_src">

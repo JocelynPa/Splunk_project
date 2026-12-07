@@ -1,2 +1,3 @@
 rsyslog_source,threshold_minutes,enabled,severity,owner,comment
-*,120,1,medium,,DEFAULT - any directory under /var/rsyslog alerts after 120 minutes without data
+*/linux,60,1,high,,Example - any collector / type linux: 60 min
+*,120,1,medium,,DEFAULT - any other collector/type alerts after 120 minutes without data
