@@ -33,6 +33,29 @@ running on every input change, which is required for a form that writes to a loo
 | Alert History | Silence episodes per index, alert runs and triggers |
 | Thresholds | Form to edit index thresholds; effective threshold per index and the lookup content |
 
+## rsyslog directory monitoring (/var/rsyslog)
+
+Expected layout:
+`/var/rsyslog/<rsyslog server>/<type>/<YYYY-MM-DD>/<sending host>/<facility>.log`
+(e.g. `/var/rsyslog/rsyslog01/linux/2026-12-07/web01/auth.log`).
+Monitoring is based on what Splunk actually indexed (`source=/var/rsyslog/*`):
+
+- the monitored **rsyslog source** is `<rsyslog server>/<type>` (e.g. `rsyslog01/linux`);
+  the daily directory is ignored (macro `idxmon_rsyslog_regex`);
+- every source seen in the last 7 days (`idxmon_rsyslog_lookback`) is monitored with the
+  matching row of `lookups/idxmon_rsyslog_thresholds.csv` (wildcards, first match wins;
+  default `*` = 120 min, example `*/linux` = 60 min). Edit them in the *Rsyslog
+  Thresholds* view. A row without wildcard also detects a source that vanished completely;
+- alerts **rsyslog source not receiving data** / **rsyslog source recovered**, snapshot
+  to the summary index (sourcetype `idxmon_status_rsyslog`), a table in *Index Data
+  Monitor* and the episodes in *Alert History*;
+- for one alert per sending host instead, use the host-level regex given in the macro
+  definition comment (many more rows: decommissioned hosts alert until they leave the look-back).
+
+Limits: it reports that no event from a source was *indexed*; it cannot tell
+whether rsyslog stopped writing or the Splunk input/forwarder stopped reading
+(file mtimes would need a scripted input on the rsyslog host).
+
 ## Localization
 
 The Simple XML views (the two threshold forms) and the app name are translated

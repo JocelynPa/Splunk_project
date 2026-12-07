@@ -3,4 +3,5 @@
   <view name="alert_history" />
   <view name="thresholds" />
   <view name="thresholds_sourcetype" />
+  <view name="thresholds_rsyslog" />
 </nav>
