@@ -1,0 +1,2 @@
+rsyslog_source,threshold_minutes,enabled,severity,owner,comment
+*,120,1,medium,,DEFAULT - any directory under /var/rsyslog alerts after 120 minutes without data

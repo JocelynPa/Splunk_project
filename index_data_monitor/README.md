@@ -33,6 +33,27 @@ running on every input change, which is required for a form that writes to a loo
 | Alert History | Silence episodes per index, alert runs and triggers |
 | Thresholds | Form to edit index thresholds; effective threshold per index and the lookup content |
 
+## rsyslog directory monitoring (/var/rsyslog)
+
+Logs collected by rsyslog under `/var/rsyslog/<source>/...` are monitored per
+source directory, from what Splunk actually indexed (`source=/var/rsyslog/*`):
+
+- the **rsyslog source** is the first directory after `/var/rsyslog/`
+  (macro `idxmon_rsyslog_regex`; change it if the layout is deeper, e.g. `<site>/<host>`);
+- every directory seen in the lookback is monitored with the `*` rule of
+  `lookups/idxmon_rsyslog_thresholds.csv` (default 120 min), unless a specific row
+  exists; edit them from the *Rsyslog Thresholds* view. A row without wildcard also
+  detects a directory that vanished completely;
+- alerts **rsyslog source not receiving data** / **rsyslog source recovered**, snapshot
+  to the summary index (sourcetype `idxmon_status_rsyslog`), a table in *Index Data
+  Monitor* and the episodes in *Alert History*.
+
+Limits: it reports that no event from a directory was *indexed*; it cannot tell
+whether rsyslog stopped writing or the Splunk input/forwarder stopped reading
+(mtime of the files would need a scripted input on the rsyslog host). Directories
+whose files are rotated into a different path (date in the directory name) need an
+adapted regex.
+
 ## Localization
 
 The Simple XML views (the two threshold forms) and the app name are translated

@@ -193,6 +193,41 @@
       },
       "title": "Monitored sourcetypes (rules in Sourcetype Thresholds)"
     },
+    "v_rs": {
+      "type": "splunk.table",
+      "dataSources": {
+        "primary": "ds_rs"
+      },
+      "options": {
+        "count": 10,
+        "columnFormat": {
+          "Status": {
+            "rowBackgroundColors": "> table | seriesByName('Status') | matchValue(color_Status)"
+          }
+        }
+      },
+      "context": {
+        "color_Status": [
+          {
+            "match": "STALE",
+            "value": "#D93F3C"
+          },
+          {
+            "match": "Warning",
+            "value": "#F8BE34"
+          },
+          {
+            "match": "OK",
+            "value": "#65A637"
+          },
+          {
+            "match": "Empty",
+            "value": "#8A8F98"
+          }
+        ]
+      },
+      "title": "rsyslog sources (/var/rsyslog, rules in Rsyslog Thresholds)"
+    },
     "v_hist": {
       "type": "splunk.column",
       "dataSources": {
@@ -306,6 +341,19 @@
       },
       "name": "Sourcetype status"
     },
+    "ds_rs": {
+      "type": "ds.search",
+      "options": {
+        "query": "| `idxmon_status_rsyslog` | sort sort_order, - minutes_since | table rsyslog_source indexes status silent_for last_indexed_str threshold_minutes severity files owner | rename rsyslog_source as \"Source (/var/rsyslog/...)\", indexes as Indexes, status as Status, silent_for as \"Silent for\", last_indexed_str as \"Last indexed\", threshold_minutes as \"Threshold (min)\", severity as Severity, files as Files, owner as Owner",
+        "queryParameters": {
+          "earliest": "-5m",
+          "latest": "now"
+        },
+        "refresh": "5m",
+        "refreshType": "delay"
+      },
+      "name": "rsyslog status"
+    },
     "ds_hist": {
       "type": "ds.search",
       "options": {
@@ -355,7 +403,7 @@
     "type": "grid",
     "options": {
       "width": 1440,
-      "height": 1960
+      "height": 2290
     },
     "structure": [
       {
@@ -429,11 +477,21 @@
         }
       },
       {
-        "item": "v_hist",
+        "item": "v_rs",
         "type": "block",
         "position": {
           "x": 0,
           "y": 900,
+          "w": 1440,
+          "h": 320
+        }
+      },
+      {
+        "item": "v_hist",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1230,
           "w": 1440,
           "h": 300
         }
@@ -443,7 +501,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 1210,
+          "y": 1540,
           "w": 1440,
           "h": 300
         }
@@ -453,7 +511,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 1520,
+          "y": 1850,
           "w": 1440,
           "h": 420
         }
