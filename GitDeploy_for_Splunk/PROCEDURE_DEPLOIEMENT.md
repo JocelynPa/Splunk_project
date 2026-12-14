@@ -107,6 +107,11 @@ echo "✅ JavaScript obfusqué"
 
 ## 1.5 Créer le package de distribution
 
+Un `.spl` Splunk est exactement une archive `tar.gz` (même format que `.tgz`) : Splunk
+reconnaît l'extension `.spl` pour l'installation via "Install app from file" dans Splunk
+Web, ou `splunk install app <fichier>` en CLI. Renommer un `.tgz` en `.spl` suffit - inutile
+de changer quoi que ce soit au contenu.
+
 ```bash
 cd /chemin/vers/
 
@@ -118,23 +123,21 @@ cp -r gitdeploy_app/appserver package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/bin package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/default package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/static package_tmp/gitdeploy_app/
+cp -r gitdeploy_app/metadata package_tmp/gitdeploy_app/
 cp gitdeploy_app/README.md package_tmp/gitdeploy_app/
 
-# Supprimer les fichiers secrets du package
-rm -f package_tmp/gitdeploy_app/bin/license_generator_rsa.py
-rm -f package_tmp/gitdeploy_app/bin/obfuscate_js.py
-rm -rf package_tmp/gitdeploy_app/bin/keys/
-rm -rf package_tmp/gitdeploy_app/bin/licenses/
+# Note: license_generator_rsa.py, obfuscate_js.py et keys/ vivent dans license_tools/,
+# pas dans gitdeploy_app/ - ils ne sont jamais copiés ici, pas besoin de les exclure.
 
-# Créer l'archive
+# Créer l'archive (.spl, directement utilisable via "Install app from file")
 cd package_tmp
-tar -czvf ../gitdeploy_app_v2.1.tgz gitdeploy_app/
+tar -czvf ../gitdeploy_app.spl gitdeploy_app/
 
 # Nettoyer
 cd ..
 rm -rf package_tmp
 
-echo "✅ Package créé: gitdeploy_app_v2.1.tgz"
+echo "✅ Package créé: gitdeploy_app.spl"
 ```
 
 ---
@@ -175,7 +178,7 @@ python3 license_generator_rsa.py verify licenses/license_splunk.acme.com_ABC123X
 ## 2.4 Envoyer au client
 
 Envoyer au client :
-1. `gitdeploy_app_v2.1.tgz` (le package de l'application)
+1. `gitdeploy_app.spl` (le package de l'application)
 2. `license_splunk.acme.com_ABC123XYZ.lic` (la licence personnalisée)
 
 ---
@@ -199,7 +202,7 @@ sudo su - splunk
 cd /opt/splunk/etc/apps/
 
 # Extraire l'archive
-tar -xzvf /chemin/vers/gitdeploy_app_v2.1.tgz
+tar -xzvf /chemin/vers/gitdeploy_app.spl
 
 # Vérifier
 ls -la gitdeploy_app/
