@@ -261,6 +261,20 @@ cd /opt/splunk/etc/apps/gitdeploy_app/bin/
 tail -f /opt/splunk/var/log/splunk/gitdeploy.log
 ```
 
+Au tout premier démarrage, s'il n'y a pas encore de token API configuré, le serveur en
+génère un automatiquement et l'affiche dans les logs :
+```bash
+grep -A3 "No API token was configured" /opt/splunk/var/log/splunk/gitdeploy.log
+```
+C'est ce token qu'il faut saisir dans le champ "Token API" de la page Configuration du
+dashboard avant de pouvoir y sauvegarder quoi que ce soit (voir PARTIE 5).
+
+⚠️ Si aucun certificat n'a été généré à l'étape 3.4, le serveur démarre quand même mais
+**en HTTP** (pas d'erreur bloquante) : regardez les logs, une absence de certificat y est
+signalée clairement, et l'URL de l'API configurée côté navigateur doit alors être en
+`http://` et non `https://` - sinon vous retombez sur l'erreur "connexion perdue"/clé
+publique déjà rencontrée.
+
 ## 3.6 Ouvrir le firewall
 
 ```bash
@@ -303,7 +317,8 @@ mkdir -p /opt/splunk/etc/apps/deployer_agent/local/certs
 
 # Copier les fichiers (fournis séparément)
 cp deployer_agent.py /opt/splunk/etc/apps/deployer_agent/bin/
-cp start_deployer.sh /opt/splunk/etc/apps/deployer_agent/bin/
+cp configure_deployer_credentials.py /opt/splunk/etc/apps/deployer_agent/bin/
+cp start_deployer_agent.sh /opt/splunk/etc/apps/deployer_agent/bin/
 
 # Permissions
 chmod +x /opt/splunk/etc/apps/deployer_agent/bin/*.sh
@@ -311,40 +326,55 @@ chmod +x /opt/splunk/etc/apps/deployer_agent/bin/*.py
 chown -R splunk:splunk /opt/splunk/etc/apps/deployer_agent
 ```
 
-## 4.2 Configurer le token
+## 4.2 Token d'authentification
+
+Depuis la v2.1, le token n'est plus codé en dur dans `deployer_agent.py` : il est généré
+automatiquement et stocké dans `local/auth_token.txt` au tout premier démarrage de l'agent
+(voir 4.5). Il n'y a rien à éditer dans le fichier `.py`.
+
+Après le premier démarrage, récupérez le token généré :
+```bash
+cat /opt/splunk/etc/apps/deployer_agent/local/auth_token.txt
+```
+C'est cette valeur qu'il faut saisir comme "Token d'authentification" (deployer) côté
+Configuration de `gitdeploy_app`.
+
+## 4.3 Configurer le Captain et les identifiants Splunk
+
+Le captain (`target_uri`) et les identifiants Splunk utilisés pour
+`splunk apply shcluster-bundle` ne sont plus codés en dur non plus : utilisez le script
+dédié, de façon interactive ou en ligne de commande :
 
 ```bash
-nano /opt/splunk/etc/apps/deployer_agent/bin/deployer_agent.py
+cd /opt/splunk/etc/apps/deployer_agent/bin/
+python3 configure_deployer_credentials.py --user admin --target https://IP_DU_CAPTAIN:8089
+# (mot de passe demandé de façon interactive, jamais en argument en clair)
 ```
 
-Modifier :
-```python
-AUTH_TOKEN = "votre_token_secret_unique"
-```
-
-## 4.3 Configurer le Captain
-
-Dans le même fichier, modifier :
-```python
-DEFAULT_TARGET = "https://IP_DU_CAPTAIN:8089"
-```
+C'est optionnel : si vous préférez, le token GitDeploy peut aussi envoyer `auth_user`/
+`auth_pass`/`target_uri` à chaque déploiement depuis la Configuration du dashboard plutôt
+que de les stocker ici.
 
 ## 4.4 Générer les certificats
 
 ```bash
 cd /opt/splunk/etc/apps/deployer_agent/bin/
-./start_deployer.sh gencerts
+./start_deployer_agent.sh gencerts
 ```
+
+Optionnel : `start` (étape suivante) les génère automatiquement au premier lancement si
+absents.
 
 ## 4.5 Démarrer l'agent
 
 ```bash
-./start_deployer.sh start
+./start_deployer_agent.sh start
 
 # Ouvrir le firewall
 sudo firewall-cmd --add-port=9998/tcp --permanent
 sudo firewall-cmd --reload
 ```
+
 
 ## 4.6 Vérifier
 
