@@ -1,0 +1,19 @@
+[Unit]
+Description=GitDeploy for Splunk - SH Deployer Agent
+After=network.target
+After=splunk.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=splunk
+Group=splunk
+Environment=SPLUNK_HOME=/opt/splunk
+ExecStart=/opt/splunk/etc/apps/deployer_agent/bin/start_deployer_agent.sh foreground
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

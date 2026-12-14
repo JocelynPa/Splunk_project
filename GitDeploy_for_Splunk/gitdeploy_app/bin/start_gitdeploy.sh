@@ -73,6 +73,16 @@ check_running() {
     return 1  # Not running
 }
 
+# Démarrer le serveur (au premier plan, pour être supervisé par systemd - voir
+# gitdeploy.service). Ne backgrounde rien et ne gère pas de PID file : c'est systemd qui
+# s'en charge, avec Restart=on-failure pour le relancer en cas de crash.
+run_foreground() {
+    mkdir -p "$LOG_DIR"
+    ensure_certs
+    cd "$BIN_DIR"
+    exec python3 gitdeploy.py
+}
+
 # Démarrer le serveur
 start_server() {
     log_info "Starting GitDeploy for Splunk server..."
@@ -247,6 +257,7 @@ show_help() {
     echo "  restart            Restart the GitDeploy for Splunk server"
     echo "  status             Show the current status"
     echo "  logs [-f]          Show recent logs (-f for follow)"
+    echo "  foreground         Run without backgrounding/PID file (for systemd - see gitdeploy.service)"
     echo "  help               Show this help message"
     echo ""
     echo "Examples:"
@@ -258,6 +269,9 @@ show_help() {
 case "$1" in
     start)
         start_server
+        ;;
+    foreground)
+        run_foreground
         ;;
     stop)
         stop_server

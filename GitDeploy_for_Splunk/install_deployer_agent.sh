@@ -180,6 +180,14 @@ copy_files() {
     else
         START_SCRIPT_COPIED=false
     fi
+
+    # systemd/ (unité fournie en référence, pas installée dans /etc/systemd/system/
+    # automatiquement - voir le résumé final)
+    if [[ -d "${SOURCE_DIR}/systemd" ]]; then
+        mkdir -p "${APP_PATH}/systemd"
+        cp -r "${SOURCE_DIR}/systemd/"* "${APP_PATH}/systemd/"
+        log_success "Copié: systemd/ → systemd/"
+    fi
 }
 
 # Générer le token d'authentification
@@ -478,6 +486,11 @@ show_summary() {
     echo ""
     echo "Test de connexion:"
     echo "  curl -sk https://localhost:${SERVICE_PORT}/health"
+    echo ""
+    echo "Pour un démarrage automatique au boot et une relance en cas de crash (recommandé"
+    echo "en prod), installez le service systemd fourni au lieu d'utiliser start/stop :"
+    echo "  cp ${APP_PATH}/systemd/deployer-agent.service /etc/systemd/system/"
+    echo "  systemctl daemon-reload && systemctl enable --now deployer-agent"
     echo ""
     echo -e "${YELLOW}Prochaines étapes:${NC}"
     echo "  1. Notez le token ci-dessus"

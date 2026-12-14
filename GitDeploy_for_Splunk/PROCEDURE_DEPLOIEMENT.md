@@ -124,6 +124,7 @@ cp -r gitdeploy_app/bin package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/default package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/static package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/metadata package_tmp/gitdeploy_app/
+cp -r gitdeploy_app/systemd package_tmp/gitdeploy_app/
 cp gitdeploy_app/README.md package_tmp/gitdeploy_app/
 
 # Note: license_generator_rsa.py, obfuscate_js.py et keys/ vivent dans license_tools/,
@@ -287,6 +288,25 @@ dans ce cas, et l'URL de l'API configurée côté navigateur doit alors être en
 non `https://` - sinon vous retombez sur l'erreur "connexion perdue"/clé publique déjà
 rencontrée.
 
+### 3.5bis Démarrage automatique au boot + relance en cas de crash (recommandé en prod)
+
+`start_gitdeploy.sh start` lance un simple processus en arrière-plan avec un fichier PID :
+rien ne le relance après un crash, rien ne le démarre après un redémarrage de la machine.
+Pour une vraie persistance, utilisez le service systemd fourni
+(`gitdeploy_app/systemd/gitdeploy.service`) :
+
+```bash
+cp /opt/splunk/etc/apps/gitdeploy_app/systemd/gitdeploy.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now gitdeploy
+systemctl status gitdeploy
+```
+
+À partir de là, gérez le service avec `systemctl {start|stop|restart|status} gitdeploy`
+(et `journalctl -u gitdeploy -f` pour les traces de démarrage) - plus besoin de
+`start_gitdeploy.sh start/stop` directement, qui resterait un second processus non suivi
+par systemd si vous l'utilisez en parallèle.
+
 ## 3.6 Ouvrir le firewall
 
 ```bash
@@ -326,11 +346,13 @@ curl -k https://localhost:9999/health
 # Créer l'application
 mkdir -p /opt/splunk/etc/apps/deployer_agent/bin
 mkdir -p /opt/splunk/etc/apps/deployer_agent/local/certs
+mkdir -p /opt/splunk/etc/apps/deployer_agent/systemd
 
 # Copier les fichiers (fournis séparément)
 cp deployer_agent.py /opt/splunk/etc/apps/deployer_agent/bin/
 cp configure_deployer_credentials.py /opt/splunk/etc/apps/deployer_agent/bin/
 cp start_deployer_agent.sh /opt/splunk/etc/apps/deployer_agent/bin/
+cp deployer-agent.service /opt/splunk/etc/apps/deployer_agent/systemd/
 
 # Permissions
 chmod +x /opt/splunk/etc/apps/deployer_agent/bin/*.sh
@@ -386,6 +408,21 @@ absents.
 sudo firewall-cmd --add-port=9998/tcp --permanent
 sudo firewall-cmd --reload
 ```
+
+### 4.5bis Démarrage automatique au boot + relance en cas de crash (recommandé en prod)
+
+Même limite que côté `gitdeploy_app` (3.5bis) : `start` seul ne survit ni à un crash ni à
+un redémarrage. Service systemd fourni (`deployer_agent/systemd/deployer-agent.service`) :
+
+```bash
+cp /opt/splunk/etc/apps/deployer_agent/systemd/deployer-agent.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now deployer-agent
+systemctl status deployer-agent
+```
+
+Gérez-le ensuite avec `systemctl {start|stop|restart|status} deployer-agent` et
+`journalctl -u deployer-agent -f`.
 
 
 ## 4.6 Vérifier
