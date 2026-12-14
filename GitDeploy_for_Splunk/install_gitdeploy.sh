@@ -211,6 +211,14 @@ copy_files() {
         cp "${SOURCE_DIR}/static/appIcon_2x.png" "${APP_PATH}/static/"
         log_success "Copié: appIcon_2x.png → static/"
     fi
+
+    # systemd/ (unité fournie en référence, pas installée dans /etc/systemd/system/
+    # automatiquement - voir le résumé final)
+    if [[ -d "${SOURCE_DIR}/systemd" ]]; then
+        mkdir -p "${APP_PATH}/systemd"
+        cp -r "${SOURCE_DIR}/systemd/"* "${APP_PATH}/systemd/"
+        log_success "Copié: systemd/ → systemd/"
+    fi
 }
 
 # Créer app.conf
@@ -444,6 +452,11 @@ show_summary() {
     echo "  • Arrêter:   ${APP_PATH}/bin/start_gitdeploy.sh stop"
     echo "  • Status:    ${APP_PATH}/bin/start_gitdeploy.sh status"
     echo "  • Logs:      tail -f ${SPLUNK_HOME}/var/log/splunk/gitdeploy.log"
+    echo ""
+    echo "Pour un démarrage automatique au boot et une relance en cas de crash (recommandé"
+    echo "en prod), installez le service systemd fourni au lieu d'utiliser start/stop :"
+    echo "  cp ${APP_PATH}/systemd/gitdeploy.service /etc/systemd/system/"
+    echo "  systemctl daemon-reload && systemctl enable --now gitdeploy"
     echo ""
     echo "Prochaines étapes:"
     echo "  1. Redémarrez Splunk: ${SPLUNK_HOME}/bin/splunk restart"

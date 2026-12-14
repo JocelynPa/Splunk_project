@@ -132,7 +132,7 @@ SH_DEPLOYER_CONFIG = {
 }
 
 # Configuration du logging
-log_dir = '/opt/splunk/var/log/splunk'
+log_dir = os.path.join(SPLUNK_HOME, 'var', 'log', 'splunk')
 os.makedirs(log_dir, exist_ok=True)
 
 log_level = getattr(logging, APP_CONFIG.get("advanced", {}).get("logLevel", "INFO"), logging.INFO)
@@ -1225,14 +1225,14 @@ def start_server(port=9999, use_ssl=True):
         # Chemins possibles pour les certificats (ordre de priorité)
         cert_paths = [
             # Certificats dédiés pour GitDeploy for Splunk (recommandé)
-            ('/opt/splunk/etc/apps/gitdeploy_app/local/certs/server.crt', 
-             '/opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key'),
+            (os.path.join(APP_HOME, 'local', 'certs', 'server.crt'),
+             os.path.join(APP_HOME, 'local', 'certs', 'server.key')),
             # Certificats splunkweb
-            ('/opt/splunk/etc/auth/splunkweb/cert.pem', 
-             '/opt/splunk/etc/auth/splunkweb/privkey.pem'),
+            (os.path.join(SPLUNK_HOME, 'etc', 'auth', 'splunkweb', 'cert.pem'),
+             os.path.join(SPLUNK_HOME, 'etc', 'auth', 'splunkweb', 'privkey.pem')),
             # Autre emplacement splunkweb
-            ('/opt/splunk/etc/auth/splunkweb/splunkweb.pem', 
-             '/opt/splunk/etc/auth/splunkweb/splunkweb.key'),
+            (os.path.join(SPLUNK_HOME, 'etc', 'auth', 'splunkweb', 'splunkweb.pem'),
+             os.path.join(SPLUNK_HOME, 'etc', 'auth', 'splunkweb', 'splunkweb.key')),
         ]
         
         for cert_file, key_file in cert_paths:
@@ -1257,15 +1257,16 @@ def start_server(port=9999, use_ssl=True):
                 logger.debug(f"Cert not found: {cert_file} or {key_file}")
         
         if not ssl_enabled:
+            certs_dir = os.path.join(APP_HOME, 'local', 'certs')
             logger.error("=" * 60)
             logger.error("SSL CERTIFICATES NOT FOUND OR INVALID!")
             logger.error("HTTPS requests from browser will fail!")
             logger.error("")
             logger.error("To fix, run these commands:")
-            logger.error("  mkdir -p /opt/splunk/etc/apps/gitdeploy_app/local/certs")
+            logger.error(f"  mkdir -p {certs_dir}")
             logger.error("  openssl req -x509 -newkey rsa:4096 \\")
-            logger.error("    -keyout /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key \\")
-            logger.error("    -out /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.crt \\")
+            logger.error(f"    -keyout {certs_dir}/server.key \\")
+            logger.error(f"    -out {certs_dir}/server.crt \\")
             logger.error("    -days 365 -nodes -subj \"/CN=gitdeploy\"")
             logger.error("=" * 60)
     

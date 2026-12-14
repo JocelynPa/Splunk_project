@@ -56,6 +56,19 @@ generate_certs() {
     log_info "Certificates generated in $CERTS_DIR"
 }
 
+# Démarrer l'agent (au premier plan, pour être supervisé par systemd - voir
+# deployer-agent.service). Ne backgrounde rien et ne gère pas de PID file.
+run_foreground() {
+    if [ ! -f "${CERTS_DIR}/server.crt" ]; then
+        log_warn "SSL certificates not found, generating..."
+        generate_certs
+    fi
+    mkdir -p "$LOG_DIR"
+    mkdir -p "$BIN_DIR"
+    cd "$BIN_DIR"
+    exec python3 deployer_agent.py --port $AGENT_PORT
+}
+
 # Démarrer l'agent
 start_agent() {
     log_info "Starting SH Deployer Agent..."
@@ -221,6 +234,7 @@ show_help() {
     echo "  logs [-f]   Show logs (-f to follow)"
     echo "  test        Test connection"
     echo "  gencerts    Generate SSL certificates"
+    echo "  foreground  Run without backgrounding/PID file (for systemd - see deployer-agent.service)"
     echo "  help        Show this help"
     echo ""
     echo "Configuration:"
@@ -232,6 +246,9 @@ show_help() {
 case "$1" in
     start)
         start_agent
+        ;;
+    foreground)
+        run_foreground
         ;;
     stop)
         stop_agent

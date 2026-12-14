@@ -1,0 +1,22 @@
+[Unit]
+Description=GitDeploy for Splunk - Git Push Server
+After=network.target
+# Ne pas démarrer en même temps que l'installation/mise à jour de l'app Splunk elle-même
+After=splunk.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=splunk
+Group=splunk
+Environment=SPLUNK_HOME=/opt/splunk
+ExecStart=/opt/splunk/etc/apps/gitdeploy_app/bin/start_gitdeploy.sh foreground
+Restart=on-failure
+RestartSec=5
+# Les logs applicatifs vont déjà dans $SPLUNK_HOME/var/log/splunk/gitdeploy.log ;
+# stdout/stderr (traces de démarrage avant l'initialisation du logger Python) vont au journal.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

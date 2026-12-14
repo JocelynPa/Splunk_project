@@ -107,6 +107,11 @@ echo "✅ JavaScript obfusqué"
 
 ## 1.5 Créer le package de distribution
 
+Un `.spl` Splunk est exactement une archive `tar.gz` (même format que `.tgz`) : Splunk
+reconnaît l'extension `.spl` pour l'installation via "Install app from file" dans Splunk
+Web, ou `splunk install app <fichier>` en CLI. Renommer un `.tgz` en `.spl` suffit - inutile
+de changer quoi que ce soit au contenu.
+
 ```bash
 cd /chemin/vers/
 
@@ -118,23 +123,22 @@ cp -r gitdeploy_app/appserver package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/bin package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/default package_tmp/gitdeploy_app/
 cp -r gitdeploy_app/static package_tmp/gitdeploy_app/
+cp -r gitdeploy_app/metadata package_tmp/gitdeploy_app/
+cp -r gitdeploy_app/systemd package_tmp/gitdeploy_app/
 cp gitdeploy_app/README.md package_tmp/gitdeploy_app/
 
-# Supprimer les fichiers secrets du package
-rm -f package_tmp/gitdeploy_app/bin/license_generator_rsa.py
-rm -f package_tmp/gitdeploy_app/bin/obfuscate_js.py
-rm -rf package_tmp/gitdeploy_app/bin/keys/
-rm -rf package_tmp/gitdeploy_app/bin/licenses/
+# Note: license_generator_rsa.py, obfuscate_js.py et keys/ vivent dans license_tools/,
+# pas dans gitdeploy_app/ - ils ne sont jamais copiés ici, pas besoin de les exclure.
 
-# Créer l'archive
+# Créer l'archive (.spl, directement utilisable via "Install app from file")
 cd package_tmp
-tar -czvf ../gitdeploy_app_v2.1.tgz gitdeploy_app/
+tar -czvf ../gitdeploy_app.spl gitdeploy_app/
 
 # Nettoyer
 cd ..
 rm -rf package_tmp
 
-echo "✅ Package créé: gitdeploy_app_v2.1.tgz"
+echo "✅ Package créé: gitdeploy_app.spl"
 ```
 
 ---
@@ -175,7 +179,7 @@ python3 license_generator_rsa.py verify licenses/license_splunk.acme.com_ABC123X
 ## 2.4 Envoyer au client
 
 Envoyer au client :
-1. `gitdeploy_app_v2.1.tgz` (le package de l'application)
+1. `gitdeploy_app.spl` (le package de l'application)
 2. `license_splunk.acme.com_ABC123XYZ.lic` (la licence personnalisée)
 
 ---
@@ -199,7 +203,7 @@ sudo su - splunk
 cd /opt/splunk/etc/apps/
 
 # Extraire l'archive
-tar -xzvf /chemin/vers/gitdeploy_app_v2.1.tgz
+tar -xzvf /chemin/vers/gitdeploy_app.spl
 
 # Vérifier
 ls -la gitdeploy_app/
@@ -216,32 +220,43 @@ chmod +x /opt/splunk/etc/apps/gitdeploy_app/bin/*.sh
 chmod +x /opt/splunk/etc/apps/gitdeploy_app/bin/*.py
 ```
 
-## 3.4 Générer les certificats SSL
+## 3.4 Certificats SSL
 
-**Option A : Certificat auto-signé (simple)**
+Cette étape est maintenant **automatique** : au premier `start_gitdeploy.sh start` (voir
+3.5), le script :
+1. Réutilise un certificat déjà présent dans `local/certs/` s'il y en a un.
+2. Sinon, réutilise automatiquement le certificat de Splunk Web lui-même
+   (`$SPLUNK_HOME/etc/auth/splunkweb/cert.pem`/`privkey.pem`) s'il existe - rien à faire si
+   Splunk Web a déjà un certificat valide (Let's Encrypt ou autre).
+3. Sinon, génère un certificat auto-signé dans `local/certs/`.
 
-```bash
-mkdir -p /opt/splunk/etc/apps/gitdeploy_app/local/certs
+Vous n'avez donc normalement rien à faire ici. Deux cas où le faire manuellement reste utile :
 
-openssl req -x509 -newkey rsa:4096 \
-  -keyout /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key \
-  -out /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.crt \
-  -days 365 -nodes -subj "/CN=gitdeploy"
-
-chmod 600 /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key
-chown -R splunk:splunk /opt/splunk/etc/apps/gitdeploy_app/local/certs/
-```
-
-**Option B : Certificats Let's Encrypt (avec proxy)**
+**Pour imposer un certificat Let's Encrypt/CA dédié à GitDeploy** (plutôt que de réutiliser
+celui de Splunk Web ou un auto-signé) :
 
 ```bash
-# Copier depuis Nginx Proxy Manager ou autre
 mkdir -p /opt/splunk/etc/apps/gitdeploy_app/local/certs/
 cp /chemin/vers/fullchain.pem /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.crt
 cp /chemin/vers/privkey.pem /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key
 chmod 600 /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key
 chown -R splunk:splunk /opt/splunk/etc/apps/gitdeploy_app/local/certs/
 ```
+
+**Pour générer un auto-signé vous-même** (identique à ce que fait le script automatiquement) :
+
+```bash
+mkdir -p /opt/splunk/etc/apps/gitdeploy_app/local/certs
+openssl req -x509 -newkey rsa:4096 \
+  -keyout /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key \
+  -out /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.crt \
+  -days 365 -nodes -subj "/CN=gitdeploy"
+chmod 600 /opt/splunk/etc/apps/gitdeploy_app/local/certs/server.key
+chown -R splunk:splunk /opt/splunk/etc/apps/gitdeploy_app/local/certs/
+```
+
+Dans les deux cas, placer un fichier dans `local/certs/` avant le premier démarrage a
+priorité sur la génération/réutilisation automatique.
 
 ## 3.5 Démarrer le serveur GitDeploy for Splunk
 
@@ -257,6 +272,40 @@ cd /opt/splunk/etc/apps/gitdeploy_app/bin/
 # Voir les logs
 tail -f /opt/splunk/var/log/splunk/gitdeploy.log
 ```
+
+Au tout premier démarrage, s'il n'y a pas encore de token API configuré, le serveur en
+génère un automatiquement et l'affiche dans les logs :
+```bash
+grep -A3 "No API token was configured" /opt/splunk/var/log/splunk/gitdeploy.log
+```
+C'est ce token qu'il faut saisir dans le champ "Token API" de la page Configuration du
+dashboard avant de pouvoir y sauvegarder quoi que ce soit (voir PARTIE 5).
+
+⚠️ `start_gitdeploy.sh` génère/réutilise un certificat automatiquement (voir 3.4) avant de
+lancer `gitdeploy.py`. Le seul cas où le serveur démarre quand même en HTTP (pas d'erreur
+bloquante) est si `openssl` n'est pas installé ou échoue sur la machine : regardez les logs
+dans ce cas, et l'URL de l'API configurée côté navigateur doit alors être en `http://` et
+non `https://` - sinon vous retombez sur l'erreur "connexion perdue"/clé publique déjà
+rencontrée.
+
+### 3.5bis Démarrage automatique au boot + relance en cas de crash (recommandé en prod)
+
+`start_gitdeploy.sh start` lance un simple processus en arrière-plan avec un fichier PID :
+rien ne le relance après un crash, rien ne le démarre après un redémarrage de la machine.
+Pour une vraie persistance, utilisez le service systemd fourni
+(`gitdeploy_app/systemd/gitdeploy.service`) :
+
+```bash
+cp /opt/splunk/etc/apps/gitdeploy_app/systemd/gitdeploy.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now gitdeploy
+systemctl status gitdeploy
+```
+
+À partir de là, gérez le service avec `systemctl {start|stop|restart|status} gitdeploy`
+(et `journalctl -u gitdeploy -f` pour les traces de démarrage) - plus besoin de
+`start_gitdeploy.sh start/stop` directement, qui resterait un second processus non suivi
+par systemd si vous l'utilisez en parallèle.
 
 ## 3.6 Ouvrir le firewall
 
@@ -297,10 +346,13 @@ curl -k https://localhost:9999/health
 # Créer l'application
 mkdir -p /opt/splunk/etc/apps/deployer_agent/bin
 mkdir -p /opt/splunk/etc/apps/deployer_agent/local/certs
+mkdir -p /opt/splunk/etc/apps/deployer_agent/systemd
 
 # Copier les fichiers (fournis séparément)
 cp deployer_agent.py /opt/splunk/etc/apps/deployer_agent/bin/
-cp start_deployer.sh /opt/splunk/etc/apps/deployer_agent/bin/
+cp configure_deployer_credentials.py /opt/splunk/etc/apps/deployer_agent/bin/
+cp start_deployer_agent.sh /opt/splunk/etc/apps/deployer_agent/bin/
+cp deployer-agent.service /opt/splunk/etc/apps/deployer_agent/systemd/
 
 # Permissions
 chmod +x /opt/splunk/etc/apps/deployer_agent/bin/*.sh
@@ -308,40 +360,70 @@ chmod +x /opt/splunk/etc/apps/deployer_agent/bin/*.py
 chown -R splunk:splunk /opt/splunk/etc/apps/deployer_agent
 ```
 
-## 4.2 Configurer le token
+## 4.2 Token d'authentification
+
+Depuis la v2.1, le token n'est plus codé en dur dans `deployer_agent.py` : il est généré
+automatiquement et stocké dans `local/auth_token.txt` au tout premier démarrage de l'agent
+(voir 4.5). Il n'y a rien à éditer dans le fichier `.py`.
+
+Après le premier démarrage, récupérez le token généré :
+```bash
+cat /opt/splunk/etc/apps/deployer_agent/local/auth_token.txt
+```
+C'est cette valeur qu'il faut saisir comme "Token d'authentification" (deployer) côté
+Configuration de `gitdeploy_app`.
+
+## 4.3 Configurer le Captain et les identifiants Splunk
+
+Le captain (`target_uri`) et les identifiants Splunk utilisés pour
+`splunk apply shcluster-bundle` ne sont plus codés en dur non plus : utilisez le script
+dédié, de façon interactive ou en ligne de commande :
 
 ```bash
-nano /opt/splunk/etc/apps/deployer_agent/bin/deployer_agent.py
+cd /opt/splunk/etc/apps/deployer_agent/bin/
+python3 configure_deployer_credentials.py --user admin --target https://IP_DU_CAPTAIN:8089
+# (mot de passe demandé de façon interactive, jamais en argument en clair)
 ```
 
-Modifier :
-```python
-AUTH_TOKEN = "votre_token_secret_unique"
-```
-
-## 4.3 Configurer le Captain
-
-Dans le même fichier, modifier :
-```python
-DEFAULT_TARGET = "https://IP_DU_CAPTAIN:8089"
-```
+C'est optionnel : si vous préférez, le token GitDeploy peut aussi envoyer `auth_user`/
+`auth_pass`/`target_uri` à chaque déploiement depuis la Configuration du dashboard plutôt
+que de les stocker ici.
 
 ## 4.4 Générer les certificats
 
 ```bash
 cd /opt/splunk/etc/apps/deployer_agent/bin/
-./start_deployer.sh gencerts
+./start_deployer_agent.sh gencerts
 ```
+
+Optionnel : `start` (étape suivante) les génère automatiquement au premier lancement si
+absents.
 
 ## 4.5 Démarrer l'agent
 
 ```bash
-./start_deployer.sh start
+./start_deployer_agent.sh start
 
 # Ouvrir le firewall
 sudo firewall-cmd --add-port=9998/tcp --permanent
 sudo firewall-cmd --reload
 ```
+
+### 4.5bis Démarrage automatique au boot + relance en cas de crash (recommandé en prod)
+
+Même limite que côté `gitdeploy_app` (3.5bis) : `start` seul ne survit ni à un crash ni à
+un redémarrage. Service systemd fourni (`deployer_agent/systemd/deployer-agent.service`) :
+
+```bash
+cp /opt/splunk/etc/apps/deployer_agent/systemd/deployer-agent.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now deployer-agent
+systemctl status deployer-agent
+```
+
+Gérez-le ensuite avec `systemctl {start|stop|restart|status} deployer-agent` et
+`journalctl -u deployer-agent -f`.
+
 
 ## 4.6 Vérifier
 
