@@ -880,25 +880,37 @@ class DeployerAgentHandler(BaseHTTPRequestHandler):
 def start_server(port=AGENT_PORT, use_ssl=True):
     """Démarrer le serveur"""
     server = HTTPServer(('0.0.0.0', port), DeployerAgentHandler)
-    
+
     ssl_enabled = False
-    
+
     if use_ssl:
-        if os.path.exists(CERT_FILE) and os.path.exists(KEY_FILE):
-            try:
-                ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-                ssl_context.load_cert_chain(CERT_FILE, KEY_FILE)
-                server.socket = ssl_context.wrap_socket(server.socket, server_side=True)
-                ssl_enabled = True
-                logger.info(f"SSL enabled using: {CERT_FILE}")
-            except Exception as e:
-                logger.warning(f"Could not load SSL certificates: {e}")
-        else:
-            logger.warning(f"SSL certificates not found at {CERTS_DIR}")
+        # Certificat dédié d'abord, sinon réutiliser un certificat Splunk déjà en place
+        # (évite d'avoir à en générer un spécifiquement pour cet agent).
+        cert_candidates = [
+            (CERT_FILE, KEY_FILE),
+            (f"{SPLUNK_HOME}/etc/auth/splunkweb/cert.pem", f"{SPLUNK_HOME}/etc/auth/splunkweb/privkey.pem"),
+            (f"{SPLUNK_HOME}/etc/auth/splunkweb/splunkweb.pem", f"{SPLUNK_HOME}/etc/auth/splunkweb/splunkweb.key"),
+        ]
+
+        for cert_file, key_file in cert_candidates:
+            if os.path.exists(cert_file) and os.path.exists(key_file):
+                try:
+                    ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                    ssl_context.load_cert_chain(cert_file, key_file)
+                    server.socket = ssl_context.wrap_socket(server.socket, server_side=True)
+                    ssl_enabled = True
+                    logger.info(f"SSL enabled using: {cert_file}")
+                    break
+                except Exception as e:
+                    logger.warning(f"Could not load SSL cert {cert_file}: {e}")
+
+        if not ssl_enabled:
+            logger.warning(f"SSL certificates not found at {CERTS_DIR} or in Splunk's own splunkweb auth dir")
             logger.warning("To create certificates, run:")
             logger.warning(f"  mkdir -p {CERTS_DIR}")
             logger.warning(f"  openssl req -x509 -newkey rsa:4096 -keyout {KEY_FILE} -out {CERT_FILE} -days 365 -nodes -subj '/CN=deployer-agent'")
-    
+            logger.warning("Or let start_deployer_agent.sh generate one automatically on next 'start'.")
+
     protocol = "HTTPS" if ssl_enabled else "HTTP"
     logger.info(f"Deployer Agent v2.1.1 listening on 0.0.0.0:{port} ({protocol})")
     logger.info(f"SHCluster apps path: {SHCLUSTER_APPS_PATH}")

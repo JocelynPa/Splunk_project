@@ -31,6 +31,37 @@ log_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
+# Vérifier qu'un certificat TLS est disponible pour gitdeploy.py (dédié ou réutilisé depuis
+# Splunk), sinon en générer un auto-signé automatiquement. gitdeploy.py sait déjà réutiliser
+# un certificat Splunk existant (splunkweb) s'il en trouve un - on ne génère ici que s'il n'y
+# a vraiment aucun candidat, pour ne pas écraser un certificat valide.
+ensure_certs() {
+    local certs_dir="${APP_HOME}/local/certs"
+    local candidates=(
+        "${certs_dir}/server.crt:${certs_dir}/server.key"
+        "${SPLUNK_HOME}/etc/auth/splunkweb/cert.pem:${SPLUNK_HOME}/etc/auth/splunkweb/privkey.pem"
+        "${SPLUNK_HOME}/etc/auth/splunkweb/splunkweb.pem:${SPLUNK_HOME}/etc/auth/splunkweb/splunkweb.key"
+    )
+
+    for pair in "${candidates[@]}"; do
+        local crt="${pair%%:*}"
+        local key="${pair##*:}"
+        if [ -f "$crt" ] && [ -f "$key" ]; then
+            log_info "Using existing TLS certificate: $crt"
+            return 0
+        fi
+    done
+
+    log_warn "No TLS certificate found (dedicated or Splunk's own) - generating a self-signed one"
+    mkdir -p "$certs_dir"
+    openssl req -x509 -newkey rsa:4096 \
+        -keyout "${certs_dir}/server.key" \
+        -out "${certs_dir}/server.crt" \
+        -days 365 -nodes -subj "/CN=gitdeploy" 2>/dev/null
+    chmod 600 "${certs_dir}/server.key"
+    log_info "Self-signed certificate generated: ${certs_dir}/server.crt"
+}
+
 # Vérifier si le serveur est déjà en cours d'exécution
 check_running() {
     if [ -f "$PID_FILE" ]; then
@@ -54,6 +85,9 @@ start_server() {
 
     # Créer le répertoire de logs
     mkdir -p "$LOG_DIR"
+
+    # S'assurer qu'un certificat TLS est disponible (dédié, Splunk, ou auto-signé généré ici)
+    ensure_certs
 
     # Démarrer le serveur Python. La configuration (port, token API, SH Deployer, etc.) vit
     # dans local/config.json et est gérée via la page "Configuration" de l'app - aucun
